@@ -24,17 +24,33 @@ A **100% offline** Windows Excel VBA tool that converts Microsoft Word `.docx` f
 
 ---
 
-## Quick Start (Windows)
+## Quick Start
 
-### Option 1: One-Click Offline Workbook Builder (Recommended)
+### Option 1: Use the Pre-Built `DocxToMarkdown.xlsm` (Fastest)
+
+A ready-to-use **`DocxToMarkdown.xlsm`** is already built in the repository root with all 5 VBA modules and the styled **`DOCX to Markdown`** Control Panel sheet pre-assembled:
+1. Copy `DocxToMarkdown.xlsm` to your Windows machine (no internet connection needed).
+2. Open it in Microsoft Excel and click **Enable Content** if prompted.
+
+### Option 2: Rebuild on Linux or macOS (100% Offline, Zero Dependencies)
+
+Uses only Python 3's standard library (no Excel, LibreOffice, or pip packages required):
+
+```bash
+./build-workbook.sh
+# Or specify a custom output path:
+./build-workbook.sh /path/to/DocxToMarkdown.xlsm
+```
+
+### Option 3: Native Windows Excel Builder
 
 1. Copy this folder to your Windows machine (no internet connection needed).
 2. Double-click **`Build-Workbook.bat`** (or run `powershell -ExecutionPolicy Bypass -File scripts\Build-DocxToMarkdownWorkbook.ps1`).
 3. Open the generated **`DocxToMarkdown.xlsm`** in Microsoft Excel and click **Enable Content** if prompted.
 
-> **Note:** Automated module import requires Excel's Trust Center option *"Trust access to the VBA project object model"* (`File -> Options -> Trust Center -> Trust Center Settings -> Macro Settings`). If your organization restricts this setting, use Option 2 below.
+> **Note:** Automated module import on Windows requires Excel's Trust Center option *"Trust access to the VBA project object model"* (`File -> Options -> Trust Center -> Trust Center Settings -> Macro Settings`). If your organization restricts this setting, use Option 1, Option 2, or Option 4 below.
 
-### Option 2: Manual Import into Any Excel Workbook (~30 seconds)
+### Option 4: Manual Import into Any Excel Workbook (~30 seconds)
 
 1. Open Microsoft Excel, create a blank workbook, and save it as **`DocxToMarkdown.xlsm`** (*Excel Macro-Enabled Workbook*).
 2. Press **`Alt + F11`** to open the VBA Editor.
@@ -89,9 +105,12 @@ End If
 ## Project Layout
 
 ```text
+├── DocxToMarkdown.xlsm                        # Pre-built macro-enabled Excel workbook
+├── build-workbook.sh                          # Linux/macOS offline builder script
 ├── Build-Workbook.bat                         # Double-click launcher for Windows
 ├── scripts/
-│   └── Build-DocxToMarkdownWorkbook.ps1       # Offline Excel COM workbook builder
+│   ├── build_xlsm.py                          # Cross-platform pure-Python .xlsm compiler (stdlib only)
+│   └── Build-DocxToMarkdownWorkbook.ps1       # Offline Windows Excel COM workbook builder
 ├── src/
 │   └── vba/
 │       ├── clsStringBuilder.cls               # O(n) string builder
@@ -102,6 +121,7 @@ End If
 └── tests/
     ├── generate_fixtures.py                   # Generates 4 realistic .docx test fixtures
     ├── verify_vba.py                          # Static VBA syntax, encoding & offline auditor
+    ├── verify_xlsm.py                         # Independent MS-CFB, MS-OVBA & OOXML .xlsm verifier
     ├── validate_ooxml_logic.py                # Reference parity validator & golden outputs
     ├── fixtures/                              # Sample .docx files for testing in Excel
     └── expected/                              # Expected golden .md outputs
