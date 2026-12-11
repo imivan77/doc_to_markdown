@@ -331,12 +331,16 @@ def parse_dir_stream(dir_raw: bytes) -> dict:
     while rec_id == 0x0016:
         rname = read_bytes(read_u32()).decode("cp1252")
         assert read_u16() == 0x003E
-        read_bytes(read_u32())
+        rname_u = read_bytes(read_u32()).decode("utf-16-le")
+        assert rname == rname_u
         ref_kind = read_u16()
         assert ref_kind == 0x000D, f"Unexpected reference record 0x{ref_kind:04X}"
         rsize = read_u32()
-        read_bytes(rsize)
-        refs.append(rname)
+        rpayload = read_bytes(rsize)
+        (libid_len,) = struct.unpack_from("<I", rpayload, 0)
+        assert rsize == 4 + libid_len + 4 + 2, f"Invalid REFERENCEREGISTERED size for {rname}"
+        libid = rpayload[4 : 4 + libid_len].decode("cp1252")
+        refs.append({"name": rname, "libid": libid})
         rec_id = read_u16()
 
     # PROJECTMODULES
@@ -457,11 +461,22 @@ def verify_xlsm(xlsm_path: str) -> int:
 
     assert streams["VBA/_VBA_PROJECT"] == b"\xCC\x61\xFF\xFF\x00\x00\x00"
 
-    # 3. Verify MS-OVBA dir stream
+    # 3. Verify MS-OVBA dir stream & all 4 core Excel TypeLib references
     dir_raw = ovba_decompress(streams["VBA/dir"])
     dir_info = parse_dir_stream(dir_raw)
     assert dir_info["proj_name"] == "VBAProject"
-    assert "stdole" in dir_info["refs"]
+
+    expected_refs = [
+        ("VBA", "{000204EF-0000-0000-C000-000000000046}"),
+        ("Excel", "{00020813-0000-0000-C000-000000000046}"),
+        ("stdole", "{00020430-0000-0000-C000-000000000046}"),
+        ("Office", "{2DF8D04C-5BFA-101B-BDE5-00AA0044DE52}"),
+    ]
+    assert [r["name"] for r in dir_info["refs"]] == [n for n, _ in expected_refs], (
+        f"Unexpected references: {dir_info['refs']}"
+    )
+    for ref_obj, (exp_name, exp_guid) in zip(dir_info["refs"], expected_refs):
+        assert exp_guid in ref_obj["libid"], f"Missing GUID {exp_guid} in {exp_name} libid: {ref_obj['libid']}"
 
     mod_map = {m["name"]: m for m in dir_info["modules"]}
     expected_mod_names = [

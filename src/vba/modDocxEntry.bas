@@ -18,6 +18,15 @@ Private Const LOG_START_ROW As Long = 13
 Private Const DIALOG_FILE_PICKER As Long = 3    ' msoFileDialogFilePicker
 Private Const DIALOG_FOLDER_PICKER As Long = 4  ' msoFileDialogFolderPicker
 
+' Explicit Excel numeric constants for 100% late-bound compatibility
+Private Const XL_CENTER As Long = -4108
+Private Const XL_LEFT As Long = -4131
+Private Const XL_UP As Long = -4162
+Private Const XL_CONTINUOUS As Long = 1
+Private Const XL_VALIDATE_LIST As Long = 3
+Private Const XL_VALID_ALERT_STOP As Long = 1
+Private Const XL_BETWEEN As Long = 1
+
 ' -----------------------------------------------------------------------------
 ' Programmatic Public API:
 ' Converts a single .docx file to GitHub Flavored Markdown (.md) 100% offline.
@@ -82,11 +91,11 @@ End Function
 ' configuration cells, dropdowns, Form Control buttons, and Conversion Log.
 ' -----------------------------------------------------------------------------
 Public Sub SetupControlSheet()
-    Dim wb As Workbook
-    Dim ws As Worksheet
-    Dim shp As Shape
-    Dim btn As Button
-    Dim rng As Range
+    Dim wb As Object
+    Dim ws As Object
+    Dim shp As Object
+    Dim btn As Object
+    Dim rng As Object
     Dim prevUpdating As Boolean
 
     prevUpdating = Application.ScreenUpdating
@@ -123,7 +132,7 @@ Public Sub SetupControlSheet()
         .Font.Color = RGB(255, 255, 255)
         .Font.Size = 15
         .Font.Bold = True
-        .VerticalAlignment = xlCenter
+        .VerticalAlignment = XL_CENTER
         .IndentLevel = 1
     End With
     ws.Rows(2).RowHeight = 32
@@ -135,7 +144,7 @@ Public Sub SetupControlSheet()
         .Interior.Color = RGB(237, 242, 248)
         .Font.Color = RGB(55, 71, 79)
         .Font.Size = 9.5
-        .VerticalAlignment = xlCenter
+        .VerticalAlignment = XL_CENTER
         .IndentLevel = 1
     End With
     ws.Rows(3).RowHeight = 20
@@ -149,7 +158,7 @@ Public Sub SetupControlSheet()
     With ws.Range("B5:B8")
         .Font.Bold = True
         .Font.Color = RGB(38, 50, 56)
-        .VerticalAlignment = xlCenter
+        .VerticalAlignment = XL_CENTER
     End With
 
     ws.Range("C5:F5").Merge
@@ -218,10 +227,10 @@ Public Sub SetupControlSheet()
         .Interior.Color = RGB(52, 73, 94)
         .Font.Color = RGB(255, 255, 255)
         .Font.Bold = True
-        .VerticalAlignment = xlCenter
-        .HorizontalAlignment = xlLeft
+        .VerticalAlignment = XL_CENTER
+        .HorizontalAlignment = XL_LEFT
     End With
-    ws.Range("E12:G12").HorizontalAlignment = xlCenter
+    ws.Range("E12:G12").HorizontalAlignment = XL_CENTER
     ws.Rows(LOG_HEADER_ROW).RowHeight = 24
 
     On Error Resume Next
@@ -243,7 +252,7 @@ End Sub
 ' Browse for Batch Source Folder and write path into C5.
 ' -----------------------------------------------------------------------------
 Public Sub BrowseSourceFolder()
-    Dim ws As Worksheet
+    Dim ws As Object
     Dim chosen As String
 
     Set ws = GetOrCreateControlSheet(ThisWorkbook)
@@ -257,7 +266,7 @@ End Sub
 ' Browse for Optional Output Folder and write path into C6.
 ' -----------------------------------------------------------------------------
 Public Sub BrowseOutputFolder()
-    Dim ws As Worksheet
+    Dim ws As Object
     Dim chosen As String
 
     Set ws = GetOrCreateControlSheet(ThisWorkbook)
@@ -272,7 +281,7 @@ End Sub
 ' Macro: Pick one or more .docx files and convert them to Markdown offline.
 ' -----------------------------------------------------------------------------
 Public Sub ConvertSingleDocx()
-    Dim ws As Worksheet
+    Dim ws As Object
     Dim fd As Object
     Dim outFolder As String
     Dim extractImages As Boolean
@@ -338,7 +347,7 @@ End Sub
 ' Macro: Batch convert all .docx files in Source Folder (optionally recursive).
 ' -----------------------------------------------------------------------------
 Public Sub ConvertBatchFolder()
-    Dim ws As Worksheet
+    Dim ws As Object
     Dim srcFolder As String
     Dim outFolder As String
     Dim includeSub As Boolean
@@ -424,11 +433,11 @@ End Sub
 ' Macro: Clear all rows from the Conversion Log table.
 ' -----------------------------------------------------------------------------
 Public Sub ClearLog()
-    Dim ws As Worksheet
+    Dim ws As Object
     Dim lastRow As Long
 
     Set ws = GetOrCreateControlSheet(ThisWorkbook)
-    lastRow = ws.Cells(ws.Rows.Count, "B").End(xlUp).Row
+    lastRow = ws.Cells(ws.Rows.Count, "B").End(XL_UP).Row
     If lastRow >= LOG_START_ROW Then
         ws.Range("B" & CStr(LOG_START_ROW) & ":H" & CStr(lastRow)).Clear
     End If
@@ -437,35 +446,44 @@ End Sub
 ' -----------------------------------------------------------------------------
 ' Internal UI Helpers
 ' -----------------------------------------------------------------------------
-Private Function GetOrCreateControlSheet(ByVal wb As Workbook) As Worksheet
-    Dim ws As Worksheet
-    On Error Resume Next
-    Set ws = wb.Worksheets(SHEET_NAME)
-    On Error GoTo 0
+Private Function GetOrCreateControlSheet(ByVal wb As Object) As Object
+    Dim candidate As Object
+    Dim ws As Object
+
+    For Each candidate In wb.Worksheets
+        If StrComp(CStr(candidate.Name), SHEET_NAME, vbTextCompare) = 0 Then
+            Set ws = candidate
+            Exit For
+        End If
+    Next candidate
 
     If ws Is Nothing Then
-        Set ws = wb.Worksheets.Add(Before:=wb.Worksheets(1))
+        If wb.Worksheets.Count > 0 Then
+            Set ws = wb.Worksheets.Add(Before:=wb.Worksheets(1))
+        Else
+            Set ws = wb.Worksheets.Add
+        End If
         ws.Name = SHEET_NAME
     End If
 
     Set GetOrCreateControlSheet = ws
 End Function
 
-Private Sub StyleInputCell(ByVal rng As Range)
+Private Sub StyleInputCell(ByVal rng As Object)
     With rng
         .Interior.Color = RGB(255, 255, 255)
-        .VerticalAlignment = xlCenter
-        .Borders.LineStyle = xlContinuous
+        .VerticalAlignment = XL_CENTER
+        .Borders.LineStyle = XL_CONTINUOUS
         .Borders.Color = RGB(180, 198, 214)
     End With
 End Sub
 
-Private Sub ApplyYesNoValidation(ByVal rng As Range)
+Private Sub ApplyYesNoValidation(ByVal rng As Object)
     On Error Resume Next
     rng.Validation.Delete
-    rng.Validation.Add Type:=xlValidateList, AlertStyle:=xlValidAlertStop, _
-                       Operator:=xlBetween, Formula1:="Yes,No"
-    rng.HorizontalAlignment = xlCenter
+    rng.Validation.Add Type:=XL_VALIDATE_LIST, AlertStyle:=XL_VALID_ALERT_STOP, _
+                       Operator:=XL_BETWEEN, Formula1:="Yes,No"
+    rng.HorizontalAlignment = XL_CENTER
     On Error GoTo 0
 End Sub
 
@@ -504,13 +522,13 @@ Private Function FormatSuccessDetails(ByVal stats As Object) As String
                            ", Notes: " & CStr(stats("FootnotesUsed"))
 End Function
 
-Private Sub AppendLogRow(ByVal ws As Worksheet, ByVal srcPath As String, ByVal outPath As String, _
+Private Sub AppendLogRow(ByVal ws As Object, ByVal srcPath As String, ByVal outPath As String, _
                          ByVal statusText As String, ByVal imageCount As Long, _
                          ByVal durationSec As Double, ByVal details As String)
     Dim nextRow As Long
-    Dim rowRng As Range
+    Dim rowRng As Object
 
-    nextRow = ws.Cells(ws.Rows.Count, "B").End(xlUp).Row + 1
+    nextRow = ws.Cells(ws.Rows.Count, "B").End(XL_UP).Row + 1
     If nextRow < LOG_START_ROW Then nextRow = LOG_START_ROW
 
     ws.Cells(nextRow, "B").Value = Format$(Now, "yyyy-mm-dd hh:nn:ss")
@@ -523,14 +541,14 @@ Private Sub AppendLogRow(ByVal ws As Worksheet, ByVal srcPath As String, ByVal o
 
     Set rowRng = ws.Range("B" & CStr(nextRow) & ":H" & CStr(nextRow))
     With rowRng
-        .VerticalAlignment = xlCenter
-        .Borders.LineStyle = xlContinuous
+        .VerticalAlignment = XL_CENTER
+        .Borders.LineStyle = XL_CONTINUOUS
         .Borders.Color = RGB(220, 226, 232)
     End With
 
-    ws.Cells(nextRow, "E").HorizontalAlignment = xlCenter
-    ws.Cells(nextRow, "F").HorizontalAlignment = xlCenter
-    ws.Cells(nextRow, "G").HorizontalAlignment = xlCenter
+    ws.Cells(nextRow, "E").HorizontalAlignment = XL_CENTER
+    ws.Cells(nextRow, "F").HorizontalAlignment = XL_CENTER
+    ws.Cells(nextRow, "G").HorizontalAlignment = XL_CENTER
     ws.Cells(nextRow, "G").NumberFormat = "0.00"
 
     If statusText = "OK" Then

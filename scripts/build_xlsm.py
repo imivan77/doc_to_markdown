@@ -440,20 +440,45 @@ def _build_dir_stream(modules: list[VbaModuleSpec]) -> bytes:
     # PROJECTCONSTANTS (empty)
     buf.extend(struct.pack("<HIHI", 0x000C, 0, 0x003C, 0))
 
-    # PROJECTREFERENCES: standard OLE Automation (stdole)
-    ref_name = b"stdole"
-    ref_name_u16 = "stdole".encode("utf-16-le")
-    buf.extend(struct.pack("<HI", 0x0016, len(ref_name)) + ref_name)
-    buf.extend(struct.pack("<HI", 0x003E, len(ref_name_u16)) + ref_name_u16)
+    # PROJECTREFERENCES: standard Excel built-in TypeLibs in Excel priority order
+    # Baseline minor versions (VBA 4.0, Excel 1.6, stdole 2.0, Office 2.4)
+    # automatically upgrade forward on Excel 2007/2010/2013/2016/2019/2021/365.
+    references = [
+        (
+            "VBA",
+            b"*\\G{000204EF-0000-0000-C000-000000000046}#4.0#9#"
+            b"C:\\Program Files\\Common Files\\Microsoft Shared\\VBA\\VBA7.1\\VBE7.DLL#"
+            b"Visual Basic For Applications",
+        ),
+        (
+            "Excel",
+            b"*\\G{00020813-0000-0000-C000-000000000046}#1.6#0#"
+            b"C:\\Program Files\\Microsoft Office\\Root\\Office16\\EXCEL.EXE#"
+            b"Microsoft Excel 16.0 Object Library",
+        ),
+        (
+            "stdole",
+            b"*\\G{00020430-0000-0000-C000-000000000046}#2.0#0#"
+            b"C:\\Windows\\System32\\stdole2.tlb#OLE Automation",
+        ),
+        (
+            "Office",
+            b"*\\G{2DF8D04C-5BFA-101B-BDE5-00AA0044DE52}#2.4#0#"
+            b"C:\\Program Files\\Common Files\\Microsoft Shared\\OFFICE16\\MSO.DLL#"
+            b"Microsoft Office 16.0 Object Library",
+        ),
+    ]
 
-    stdole_libid = (
-        b"*\\G{00020430-0000-0000-C000-000000000046}#2.0#0#"
-        b"C:\\Windows\\System32\\stdole2.tlb#OLE Automation"
-    )
-    ref_reg_size = 4 + len(stdole_libid) + 4 + 2
-    buf.extend(struct.pack("<HII", 0x000D, ref_reg_size, len(stdole_libid)))
-    buf.extend(stdole_libid)
-    buf.extend(struct.pack("<IH", 0, 0))
+    for ref_label, libid in references:
+        ref_name = ref_label.encode("cp1252")
+        ref_name_u16 = ref_label.encode("utf-16-le")
+        buf.extend(struct.pack("<HI", 0x0016, len(ref_name)) + ref_name)
+        buf.extend(struct.pack("<HI", 0x003E, len(ref_name_u16)) + ref_name_u16)
+
+        ref_reg_size = 4 + len(libid) + 4 + 2
+        buf.extend(struct.pack("<HII", 0x000D, ref_reg_size, len(libid)))
+        buf.extend(libid)
+        buf.extend(struct.pack("<IH", 0, 0))
 
     # PROJECTMODULES
     buf.extend(struct.pack("<HIH", 0x000F, 2, len(modules)))
